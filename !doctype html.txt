@@ -1,0 +1,600 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>MiniMessenger — рабочая версия (HTML)</title>
+<style>
+  :root{
+    --accent:#2b6ef6; --bg:#0f1720; --card:#0b1220; --muted:#9aa4b2;
+    --glass: rgba(255,255,255,0.03);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Inter,Segoe UI,Roboto,Arial;background:linear-gradient(180deg,#071026,#081026 40%,#06121b);color:#e6eef6;min-height:100vh;display:flex;align-items:stretch}
+  .app{margin:auto;width:1100px;height:720px;border-radius:12px;overflow:hidden;display:grid;grid-template-columns:320px 1fr;border:1px solid rgba(255,255,255,0.04);background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.12));box-shadow:0 10px 40px rgba(3,6,12,0.7)}
+  .sidebar{padding:18px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-right:1px solid rgba(255,255,255,0.02);display:flex;flex-direction:column;gap:12px}
+  .brand{font-weight:700;display:flex;align-items:center;gap:10px}
+  .brand .logo{width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,var(--accent),#00c2ff);display:flex;align-items:center;justify-content:center;color:#02203a;font-weight:800}
+  .panel{background:var(--card);padding:12px;border-radius:10px;box-shadow:inset 0 1px 0 rgba(255,255,255,0.02)}
+  .userbox{display:flex;gap:10px;align-items:center}
+  .avatar{width:48px;height:48px;border-radius:10px;background:linear-gradient(180deg,#223344,#112233);display:flex;align-items:center;justify-content:center;font-weight:700}
+  .muted{color:var(--muted);font-size:13px}
+  .search{display:flex;gap:8px;align-items:center}
+  input,textarea,select,button{font-family:inherit}
+  .list{margin-top:8px;display:flex;flex-direction:column;gap:8px;overflow:auto;padding-right:6px}
+  .item{display:flex;align-items:center;gap:10px;padding:8px;border-radius:8px;cursor:pointer}
+  .item:hover{background:rgba(255,255,255,0.02)}
+  .item.active{background:rgba(43,110,246,0.14)}
+  .right{display:flex;flex-direction:column}
+  .header{display:flex;align-items:center;justify-content:space-between;padding:14px;border-bottom:1px solid rgba(255,255,255,0.02)}
+  .chat-area{display:flex;flex-direction:column;flex:1}
+  .messages{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
+  .msg{max-width:70%;padding:10px;border-radius:10px;background:var(--glass);font-size:14px}
+  .msg.me{align-self:flex-end;background:linear-gradient(90deg,var(--accent),#3cb7ff);color:#001427}
+  .input-row{display:flex;padding:12px;gap:10px;border-top:1px solid rgba(255,255,255,0.02)}
+  .btn{background:var(--accent);border:none;padding:10px 12px;border-radius:8px;color:white;cursor:pointer}
+  .small{font-size:13px;padding:6px 8px;border-radius:6px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.02)}
+  .control{display:flex;gap:8px;align-items:center}
+  .group-info{padding:12px;border-top:1px solid rgba(255,255,255,0.02);display:flex;gap:12px;align-items:center}
+  .call-overlay{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:#041224;border:1px solid rgba(255,255,255,0.04);padding:16px;border-radius:12px;z-index:60;display:none;flex-direction:column;gap:10px}
+  video{width:320px;height:200px;background:#000;border-radius:8px}
+  .badge{background:#18324a;padding:4px 8px;border-radius:999px;font-size:12px}
+  .note{font-size:13px;color:var(--muted)}
+  /* scroll */
+  .list::-webkit-scrollbar,.messages::-webkit-scrollbar{width:8px}
+  .list::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.03);border-radius:8px}
+  footer{padding:8px;text-align:center;color:var(--muted);font-size:12px}
+</style>
+</head>
+<body>
+<div class="app" role="application" aria-label="MiniMessenger">
+  <div class="sidebar">
+    <div class="brand">
+      <div class="logo">MM</div>
+      <div>
+        <div style="font-size:16px">MiniMessenger</div>
+        <div class="muted" style="font-size:12px">Рабочая версия — (local)</div>
+      </div>
+    </div>
+
+    <div class="panel userbox" id="loginPanel">
+      <div style="flex:1">
+        <div class="muted">Войти / регистрация</div>
+        <input id="inpName" placeholder="Имя" class="small" style="width:100%;margin-top:8px" />
+        <input id="inpPhone" placeholder="Телефон (например +996...)" class="small" style="width:100%;margin-top:8px" />
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button id="btnLogin" class="btn" style="flex:1">Войти</button>
+          <button id="btnLogout" class="small" style="display:none">Выйти</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div class="muted">Контакты</div>
+        <div><button id="btnNewContact" class="small">Добавить</button></div>
+      </div>
+      <div class="list" id="contactsList" style="height:246px"></div>
+    </div>
+
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div class="muted">Чаты</div>
+        <div><button id="btnNewGroup" class="small">Новая группа</button></div>
+      </div>
+      <div class="list" id="chatsList" style="height:230px"></div>
+    </div>
+
+    <footer>
+      Открой файл в нескольких вкладках, войди разными пользователями — и общайтесь.<br>
+      Видео/аудио-звонки между вкладками через WebRTC.
+    </footer>
+  </div>
+
+  <div class="right">
+    <div class="header">
+      <div id="chatHeader">
+        <div style="display:flex;gap:12px;align-items:center">
+          <div class="avatar" id="chatAvatar">G</div>
+          <div>
+            <div id="chatTitle">Выберите чат</div>
+            <div id="chatSubtitle" class="muted">—</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="control">
+        <div class="muted" id="statusLabel">Оффлайн</div>
+        <button id="btnCall" class="small" title="Audio/Video call">📞</button>
+        <button id="btnVideo" class="small" title="Video call">📹</button>
+      </div>
+    </div>
+
+    <div class="chat-area panel" style="margin:12px 12px 12px 12px;display:flex;flex-direction:column">
+      <div id="groupInfo" class="group-info" style="display:none"></div>
+      <div class="messages" id="messages"></div>
+      <div class="input-row">
+        <input id="msgInput" placeholder="Написать сообщение..." style="flex:1;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.03);background:transparent;color:inherit" />
+        <input id="fileInput" type="file" style="display:none" />
+        <button id="sendBtn" class="btn">Отправить</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Call overlay -->
+<div id="callOverlay" class="call-overlay" role="dialog" aria-hidden="true">
+  <div style="display:flex;gap:12px;align-items:center;justify-content:space-between">
+    <div>
+      <div id="callTitle" style="font-weight:700">Звонок</div>
+      <div id="callWith" class="muted">—</div>
+    </div>
+    <div>
+      <button id="btnEndCall" class="small">Отклонить</button>
+    </div>
+  </div>
+  <div style="display:flex;gap:12px;align-items:flex-start">
+    <div>
+      <div style="font-size:13px" class="muted">Локальное видео</div>
+      <video id="localVideo" autoplay muted playsinline></video>
+    </div>
+    <div>
+      <div style="font-size:13px" class="muted">Удалённое видео</div>
+      <video id="remoteVideo" autoplay playsinline></video>
+    </div>
+  </div>
+  <div style="display:flex;gap:8px;justify-content:flex-end">
+    <button id="btnToggleAudio" class="small">Выключить микрофон</button>
+    <button id="btnToggleVideo" class="small">Выключить видео</button>
+  </div>
+</div>
+
+<script>
+/*
+  MiniMessenger v1 — single-file working messenger
+  - Data stored in localStorage under key 'mm_v1_state'
+  - Real-time sync between tabs via BroadcastChannel (if available) + localStorage events
+  - WebRTC signaling via localStorage keys 'mm_webrtc_{room}'
+  - To test: save file locally, open in multiple tabs, register as different users and chat/call.
+*/
+
+const STORAGE_KEY = 'mm_v1_state_v2';
+const CHANNEL_NAME = 'mm_channel_v2';
+
+function uid(prefix='id'){ return prefix + '_' + Math.random().toString(36).slice(2,9); }
+
+let state = {
+  users: {},       // phone -> {id,name,phone,avatar}
+  chats: {},       // chatId -> {id,type:'p2p'|'group',title,members:[phone],messages:[{id,from,text,t,meta}]}
+  me: null         // current logged-in phone
+};
+
+// load
+function loadState(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw) state = JSON.parse(raw);
+  }catch(e){ console.error('loadState err',e); }
+}
+function saveState(){
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  broadcast({type:'state_update',ts:Date.now()});
+}
+
+const bc = ('BroadcastChannel' in window) ? new BroadcastChannel(CHANNEL_NAME) : null;
+if(bc) bc.onmessage = (ev)=>handleIncoming(ev.data);
+window.addEventListener('storage', (e)=>{ if(e.key===STORAGE_KEY) loadState(), renderAll(); if(e.key && e.key.startsWith('mm_webrtc_')) handleSignalEvent(JSON.parse(e.newValue)); });
+
+function broadcast(obj){
+  if(bc) try{ bc.postMessage(obj); } catch(e){}
+  // also write a tiny ping into localStorage so other tabs awake storage event
+  try{ localStorage.setItem('mm_ping_'+Date.now(), JSON.stringify(obj)); }catch(e){}
+}
+
+function handleIncoming(msg){
+  if(!msg) return;
+  if(msg.type==='state_update') loadState(), renderAll();
+  if(msg.type==='signal') handleSignalEvent(msg.payload);
+}
+
+/* ---------- UI refs ---------- */
+const inpName = document.getElementById('inpName');
+const inpPhone = document.getElementById('inpPhone');
+const btnLogin = document.getElementById('btnLogin');
+const btnLogout = document.getElementById('btnLogout');
+const contactsList = document.getElementById('contactsList');
+const chatsList = document.getElementById('chatsList');
+const btnNewContact = document.getElementById('btnNewContact');
+const btnNewGroup = document.getElementById('btnNewGroup');
+const chatAvatar = document.getElementById('chatAvatar');
+const chatTitle = document.getElementById('chatTitle');
+const chatSubtitle = document.getElementById('chatSubtitle');
+const messagesEl = document.getElementById('messages');
+const msgInput = document.getElementById('msgInput');
+const sendBtn = document.getElementById('sendBtn');
+const statusLabel = document.getElementById('statusLabel');
+const btnCall = document.getElementById('btnCall');
+const btnVideo = document.getElementById('btnVideo');
+const callOverlay = document.getElementById('callOverlay');
+const callTitle = document.getElementById('callTitle');
+const callWith = document.getElementById('callWith');
+const localVideo = document.getElementById('localVideo');
+const remoteVideo = document.getElementById('remoteVideo');
+const btnEndCall = document.getElementById('btnEndCall');
+const btnToggleAudio = document.getElementById('btnToggleAudio');
+const btnToggleVideo = document.getElementById('btnToggleVideo');
+const groupInfo = document.getElementById('groupInfo');
+
+/* ---------- Login ---------- */
+btnLogin.onclick = () => {
+  const name = inpName.value.trim();
+  const phone = inpPhone.value.trim();
+  if(!name || !phone){ alert('Введите имя и телефон'); return; }
+  if(!state.users[phone]) state.users[phone] = {id:uid('u'),name,phone,avatar: name[0].toUpperCase()};
+  state.me = phone;
+  saveState();
+  renderAll();
+  btnLogout.style.display='inline-block';
+  btnLogin.style.display='none';
+  statusLabel.textContent = 'Онлайн';
+};
+btnLogout.onclick = ()=>{
+  state.me = null;
+  saveState();
+  renderAll();
+  btnLogout.style.display='none';
+  btnLogin.style.display='inline-block';
+  statusLabel.textContent = 'Оффлайн';
+};
+
+/* ---------- Contacts ---------- */
+btnNewContact.onclick = ()=>{
+  const p = prompt('Телефон нового контакта (уникальный) e.g. +996...'); if(!p) return;
+  const n = prompt('Имя контакта','Контакт '+(Object.keys(state.users).length+1)) || p;
+  if(!state.users[p]) state.users[p] = {id:uid('u'),name:n,phone:p,avatar:n[0].toUpperCase()};
+  saveState(); renderAll();
+  alert('Контакт добавлен. Чтобы начать чат — нажмите на него в списке контактoв.');
+};
+
+function renderContacts(){
+  contactsList.innerHTML='';
+  const me = state.me;
+  const users = Object.values(state.users).filter(u=>u.phone !== me);
+  if(users.length===0){
+    contactsList.innerHTML = '<div class="muted">Нет контактов. Добавьте новый.</div>'; return;
+  }
+  users.forEach(u=>{
+    const div = document.createElement('div'); div.className='item';
+    div.innerHTML = `<div class="avatar">${u.avatar||u.name[0]}</div>
+      <div style="flex:1">
+        <div style="font-weight:700">${u.name}</div>
+        <div class="muted" style="font-size:13px">${u.phone}</div>
+      </div>`;
+    div.onclick = ()=>openOrCreateP2P(u.phone);
+    contactsList.appendChild(div);
+  });
+}
+
+/* ---------- Chats ---------- */
+function openOrCreateP2P(otherPhone){
+  // find existing p2p chat
+  let chat = Object.values(state.chats).find(c=>c.type==='p2p' && c.members.includes(state.me) && c.members.includes(otherPhone));
+  if(!chat){
+    const id = uid('chat');
+    chat = {id,type:'p2p',title: state.users[otherPhone]?.name || otherPhone,members:[state.me,otherPhone],messages:[]};
+    state.chats[id] = chat;
+    saveState();
+  }
+  selectChat(chat.id);
+}
+
+btnNewGroup.onclick = ()=>{
+  const title = prompt('Название группы','Новая группа'); if(!title) return;
+  const ids = prompt('Добавьте телефоны участников через запятую (включая ваш):', state.me) || state.me;
+  const members = ids.split(',').map(s=>s.trim()).filter(Boolean);
+  const id = uid('chat');
+  state.chats[id] = {id,type:'group',title,members,messages:[]};
+  // ensure users exist
+  members.forEach(p=>{ if(!state.users[p]) state.users[p] = {id:uid('u'),name:p,phone:p,avatar:p[0].toUpperCase()}; });
+  saveState(); renderAll();
+  selectChat(id);
+};
+
+function renderChats(){
+  chatsList.innerHTML='';
+  const arr = Object.values(state.chats).sort((a,b)=>{
+    const ta = a.messages.length? a.messages[a.messages.length-1].t:0;
+    const tb = b.messages.length? b.messages[b.messages.length-1].t:0;
+    return tb - ta;
+  });
+  if(arr.length===0){ chatsList.innerHTML='<div class="muted">Нет чатов. Создайте группу или напишите контакту.</div>'; return; }
+  arr.forEach(c=>{
+    const last = c.messages[c.messages.length-1];
+    const preview = last ? (last.text.slice(0,36)) : (c.type==='group' ? 'Группа' : 'Чат');
+    const div = document.createElement('div'); div.className='item';
+    div.innerHTML = `<div class="avatar">${c.type==='group'?'G':'P'}</div>
+      <div style="flex:1">
+        <div style="font-weight:700">${c.title}</div>
+        <div class="muted" style="font-size:13px">${preview}</div>
+      </div>`;
+    div.onclick = ()=> selectChat(c.id);
+    chatsList.appendChild(div);
+  });
+}
+
+/* ---------- Select / Render chat ---------- */
+let currentChatId = null;
+function selectChat(chatId){
+  currentChatId = chatId;
+  renderAll();
+}
+
+function renderMessages(){
+  messagesEl.innerHTML='';
+  if(!currentChatId){ chatTitle.textContent='Выберите чат'; chatSubtitle.textContent='—'; chatAvatar.textContent='G'; return; }
+  const chat = state.chats[currentChatId];
+  if(!chat) return;
+  chatTitle.textContent = chat.title;
+  chatSubtitle.textContent = (chat.type==='group') ? `Группа • ${chat.members.length} участников` : (chat.members.find(m=>m!==state.me) || 'Чат');
+  chatAvatar.textContent = chat.type==='group' ? 'G' : (state.users[chat.members.find(m=>m!==state.me)]?.name?.[0] || 'P');
+  if(chat.type==='group'){
+    groupInfo.style.display='flex';
+    groupInfo.innerHTML = `<div style="flex:1"><div style="font-weight:700">${chat.title}</div><div class="muted">Участники: ${chat.members.join(', ')}</div></div>
+      <div><button class="small" onclick="inviteToGroup()">Пригласить</button></div>`;
+  } else { groupInfo.style.display='none'; }
+  // messages
+  chat.messages.forEach(m=>{
+    const div = document.createElement('div');
+    div.className = 'msg ' + (m.from===state.me ? 'me' : '');
+    const who = state.users[m.from]?.name || m.from;
+    div.innerHTML = `<div style="font-size:12px;color:var(--muted);margin-bottom:6px">${who} · ${new Date(m.t).toLocaleTimeString()}</div>
+      <div>${escapeHtml(m.text)}</div>`;
+    messagesEl.appendChild(div);
+  });
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+function inviteToGroup(){
+  const add = prompt('Добавьте телефон участника'); if(!add) return;
+  const chat = state.chats[currentChatId];
+  if(!chat) return;
+  if(!chat.members.includes(add)) chat.members.push(add);
+  if(!state.users[add]) state.users[add] = {id:uid('u'),name:add,phone:add,avatar:add[0].toUpperCase()};
+  saveState(); renderAll();
+}
+
+/* ---------- Send message ---------- */
+sendBtn.onclick = sendMessage;
+msgInput.addEventListener('keydown', (e)=>{ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); sendMessage(); }});
+function sendMessage(){
+  if(!state.me){ alert('Войдите сначала'); return; }
+  if(!currentChatId){ alert('Выберите чат'); return; }
+  const text = msgInput.value.trim(); if(!text) return;
+  const chat = state.chats[currentChatId];
+  const m = {id:uid('m'),from:state.me,text,t:Date.now()};
+  chat.messages.push(m);
+  saveState();
+  msgInput.value=''; renderAll();
+}
+
+/* ---------- Utils ---------- */
+function escapeHtml(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function renderAll(){
+  loadState();
+  // UI show/hide login
+  if(state.me){
+    inpName.value = state.users[state.me]?.name || '';
+    inpPhone.value = state.me;
+    btnLogout.style.display='inline-block';
+    btnLogin.style.display='none';
+  } else {
+    btnLogout.style.display='none';
+    btnLogin.style.display='inline-block';
+  }
+  renderContacts(); renderChats(); renderMessages();
+}
+
+/* ---------- Realtime reacts from other tabs ---------- */
+function handleSignalEvent(payload){
+  // payload expected: {type:'webrtc',room,action,from,offer/answer/candidate}
+  // we'll handle below in webrtc section
+  if(payload && payload.kind === 'webrtc_signal'){
+    // pass to webrtc handler
+    if(window.webrtcHandler) window.webrtcHandler.onSignal(payload);
+  }
+}
+
+/* ---------- WebRTC (simple signaling via localStorage) ---------- */
+const webrtc = {
+  pc: null, localStream: null, remoteStream: null,
+  room: null, isCaller:false, audioOn:true, videoOn:true
+};
+
+function makeSignalKey(room){ return 'mm_webrtc_' + room; }
+function sendSignal(room, data){
+  const key = makeSignalKey(room);
+  try{
+    const payload = {room, ...data, ts:Date.now()};
+    localStorage.setItem(key, JSON.stringify(payload));
+    broadcast({type:'signal', payload});
+  }catch(e){ console.error('sendSignal err',e); }
+}
+
+function startCall(isVideo=false){
+  if(!currentChatId){ alert('Выберите чат для звонка'); return; }
+  const chat = state.chats[currentChatId];
+  const other = chat.type==='p2p' ? chat.members.find(m=>m!==state.me) : null;
+  const room = uid('room');
+  webrtc.room = room; webrtc.isCaller = true;
+  callTitle.textContent = (isVideo ? 'Видеозвонок' : 'Аудиозвонок');
+  callWith.textContent = chat.title;
+  showCallOverlay();
+  // notify other participants (in this local demo, other tab will detect storage key)
+  sendSignal(room,{kind:'webrtc_signal',action:'call',from:state.me,isVideo,chatId:chat.id});
+  // create RTCPeerConnection and start local stream
+  initLocalStream(isVideo).then(()=>createOffer(room));
+}
+
+async function initLocalStream(isVideo){
+  try{
+    webrtc.localStream = await navigator.mediaDevices.getUserMedia({audio:true,video:isVideo});
+    localVideo.srcObject = webrtc.localStream;
+    return true;
+  }catch(e){ alert('Невозможно получить доступ к микрофону/камере: '+e.message); return false; }
+}
+
+async function createOffer(room){
+  const pc = new RTCPeerConnection();
+  webrtc.pc = pc;
+  // add local tracks
+  webrtc.localStream.getTracks().forEach(t=>pc.addTrack(t, webrtc.localStream));
+  // remote stream
+  webrtc.remoteStream = new MediaStream();
+  remoteVideo.srcObject = webrtc.remoteStream;
+  pc.ontrack = (ev)=> ev.streams.forEach(s=>{ s.getTracks().forEach(t=> webrtc.remoteStream.addTrack(t)); });
+  // ICE
+  pc.onicecandidate = (ev)=> { if(ev.candidate) sendSignal(room,{kind:'webrtc_signal',action:'ice',candidate:ev.candidate,from:state.me}); };
+  const offer = await pc.createOffer();
+  await pc.setLocalDescription(offer);
+  sendSignal(room,{kind:'webrtc_signal',action:'offer',offer:offer,from:state.me});
+}
+
+async function handleIncomingCallSignal(signal){
+  // signal contains room, action
+  if(signal.action==='call'){
+    // auto-join: show overlay and prompt user to accept
+    webrtc.room = signal.room;
+    callTitle.textContent = signal.isVideo ? 'Видеозвонок' : 'Аудиозвонок';
+    callWith.textContent = state.users[signal.from]?.name || signal.from;
+    const ok = confirm(`Входящий ${signal.isVideo ? 'видеo' : 'аудио'}-звонок от ${callWith.textContent}. Принять?`);
+    if(!ok){ sendSignal(webrtc.room,{kind:'webrtc_signal',action:'reject',from:state.me}); return; }
+    showCallOverlay();
+    await initLocalStream(signal.isVideo);
+    createAnswer(webrtc.room);
+  } else if(signal.action==='offer'){
+    // remote offer arrived (if we are answerer)
+    if(!webrtc.pc) {
+      // create pc
+      const pc = new RTCPeerConnection();
+      webrtc.pc = pc;
+      if(webrtc.localStream) webrtc.localStream.getTracks().forEach(t=>pc.addTrack(t, webrtc.localStream));
+      webrtc.remoteStream = new MediaStream();
+      remoteVideo.srcObject = webrtc.remoteStream;
+      pc.ontrack = (ev)=> ev.streams.forEach(s=> s.getTracks().forEach(t=> webrtc.remoteStream.addTrack(t)));
+      pc.onicecandidate = (ev)=> { if(ev.candidate) sendSignal(webrtc.room,{kind:'webrtc_signal',action:'ice',candidate:ev.candidate,from:state.me}); };
+    }
+    await webrtc.pc.setRemoteDescription(new RTCSessionDescription(signal.offer));
+    const answer = await webrtc.pc.createAnswer();
+    await webrtc.pc.setLocalDescription(answer);
+    sendSignal(webrtc.room,{kind:'webrtc_signal',action:'answer',answer:answer,from:state.me});
+  } else if(signal.action==='answer'){
+    if(webrtc.pc){
+      await webrtc.pc.setRemoteDescription(new RTCSessionDescription(signal.answer));
+    }
+  } else if(signal.action==='ice'){
+    if(webrtc.pc){
+      try{ await webrtc.pc.addIceCandidate(signal.candidate); }catch(e){ console.warn('addIce',e); }
+    }
+  } else if(signal.action==='reject'){
+    alert('Звонок отклонён');
+    endCall();
+  } else if(signal.action==='hangup'){
+    alert('Звонок завершен');
+    endCall();
+  }
+}
+
+async function createAnswer(room){
+  // this is called after local stream init
+  const pc = new RTCPeerConnection();
+  webrtc.pc = pc;
+  webrtc.localStream.getTracks().forEach(t=>pc.addTrack(t, webrtc.localStream));
+  webrtc.remoteStream = new MediaStream();
+  remoteVideo.srcObject = webrtc.remoteStream;
+  pc.ontrack = (ev)=> ev.streams.forEach(s=> s.getTracks().forEach(t=> webrtc.remoteStream.addTrack(t)));
+  pc.onicecandidate = (ev)=> { if(ev.candidate) sendSignal(room,{kind:'webrtc_signal',action:'ice',candidate:ev.candidate,from:state.me}); };
+  // wait for offer to arrive in localStorage (it already did) — we will respond when storage event dispatches; but to be safe, read last offer
+  const key = makeSignalKey(room);
+  try{
+    const raw = localStorage.getItem(key);
+    if(raw){
+      const payload = JSON.parse(raw);
+      if(payload.action==='offer' && payload.offer){
+        await pc.setRemoteDescription(new RTCSessionDescription(payload.offer));
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        sendSignal(room,{kind:'webrtc_signal',action:'answer',answer,from:state.me});
+      } else {
+        // else wait: on storage events will handle
+      }
+    }
+  }catch(e){ console.error(e); }
+}
+
+function showCallOverlay(){ callOverlay.style.display='flex'; callOverlay.setAttribute('aria-hidden','false'); }
+function hideCallOverlay(){ callOverlay.style.display='none'; callOverlay.setAttribute('aria-hidden','true'); }
+
+btnCall.onclick = ()=> startCall(false);
+btnVideo.onclick = ()=> startCall(true);
+
+btnEndCall.onclick = ()=> {
+  if(webrtc.room) sendSignal(webrtc.room,{kind:'webrtc_signal',action:'hangup',from:state.me});
+  endCall();
+};
+
+btnToggleAudio.onclick = ()=> {
+  if(!webrtc.localStream) return;
+  webrtc.audioOn = !webrtc.audioOn;
+  webrtc.localStream.getAudioTracks().forEach(t=>t.enabled = webrtc.audioOn);
+  btnToggleAudio.textContent = webrtc.audioOn ? 'Выключить микрофон' : 'Включить микрофон';
+};
+btnToggleVideo.onclick = ()=> {
+  if(!webrtc.localStream) return;
+  webrtc.videoOn = !webrtc.videoOn;
+  webrtc.localStream.getVideoTracks().forEach(t=>t.enabled = webrtc.videoOn);
+  btnToggleVideo.textContent = webrtc.videoOn ? 'Выключить видео' : 'Включить видео';
+};
+
+function endCall(){
+  hideCallOverlay();
+  if(webrtc.pc){ try{ webrtc.pc.close(); }catch(e){} webrtc.pc=null; }
+  if(webrtc.localStream){ webrtc.localStream.getTracks().forEach(t=>t.stop()); webrtc.localStream=null; localVideo.srcObject=null; }
+  if(webrtc.remoteStream){ webrtc.remoteStream.getTracks().forEach(t=>t.stop()); webrtc.remoteStream=null; remoteVideo.srcObject=null; }
+  webrtc.room = null; webrtc.isCaller=false;
+}
+
+/* webrtc handler object for incoming signals */
+window.webrtcHandler = {
+  onSignal(payload){ if(!payload) return; handleIncomingCallSignal(payload); }
+};
+
+/* --------- initialize --------- */
+loadState();
+renderAll();
+
+// When storage key mm_webrtc_* changes, storage event handler above calls handleSignalEvent -> webrtcHandler
+// Also listen to broadcast channel messages
+if(bc) bc.onmessage = (ev)=> {
+  const d = ev.data;
+  if(d && d.kind==='webrtc_signal') handleIncomingCallSignal(d);
+  if(d && d.type==='state_update') { loadState(); renderAll(); }
+};
+
+/* small safety: when another tab writes mm_webrtc_room, we intercept via storage listener earlier */
+/* also handle incoming signal read directly from localStorage for browsers without BroadcastChannel */
+window.addEventListener('storage', (e)=>{
+  if(e.key && e.key.startsWith('mm_webrtc_') && e.newValue){
+    try{
+      const payload = JSON.parse(e.newValue);
+      if(payload && payload.kind==='webrtc_signal') handleIncomingCallSignal(payload);
+    }catch(e){}
+  }
+});
+
+/* Render occasionally on ping events */
+setInterval(()=>{ renderAll(); }, 2000);
+
+</script>
+</body>
+</html>
